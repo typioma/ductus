@@ -152,7 +152,7 @@ function lastBoard(doc, fallbackBelow) {
 // font, and from the origin to the left and right for this glyph.
 function addGlyphArtboard(doc, glyphName, metrics, advanceWidth, em, room) {
   var upm = metrics.unitsPerEm || 1000;
-  var descender = metrics.descender || -200;
+  var descender = metrics.descender === undefined ? -200 : metrics.descender;
   // Accents on capitals stand about a quarter of an em above them
   var highest = Math.max(metrics.ascender || 800, (metrics.capHeight || 720) + upm * 0.25, room ? Math.max(room.above, room.top) : 0);
   var lowest = Math.max(-descender, room ? Math.max(room.below, room.bottom) : 0);

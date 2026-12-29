@@ -31,6 +31,15 @@ describe("the artboard of one letter", () => {
     assert.equal(ai.document.artboards.length, count);
   });
 
+  it("has its descender on the baseline in a font that has nothing below it", () => {
+    const ai = illustrator(bundle());
+    ai.call("prepareDocument", { layerName: "Master_Regular" });
+    ai.call("openOrCreateGlyphArtboard", { glyphName: "H", metrics: { ...metrics, descender: 0 }, advanceWidth: 600 });
+    const y = (name) => ai.layer("Ductus_Metrics").list.find((guide) => guide.name === name).geometricBounds[1];
+    assert.equal(y("descender"), y("baseline"));
+    assert.equal(ai.document.artboards.find(({ name }) => name === "H").artboardRect[3], y("baseline"));
+  });
+
   it("goes with all that is on it, and nothing of its neighbours", () => {
     const { ai, board, letter } = withLetters();
     ai.layer("Ductus_Metrics").locked = true;

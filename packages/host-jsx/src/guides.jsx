@@ -126,7 +126,7 @@ function rectAround(rect, frame, art) {
 /** Metric heights as points above the baseline. */
 function guideHeights(metrics, scale) {
   return {
-    descender: (metrics.descender || -200) * scale,
+    descender: (metrics.descender === undefined ? -200 : metrics.descender) * scale,
     baseline: 0,
     xHeight: (metrics.xHeight || 520) * scale,
     capHeight: (metrics.capHeight || 720) * scale,
