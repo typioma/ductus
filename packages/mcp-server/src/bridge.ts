@@ -25,6 +25,14 @@ export function defaultBridgeDir(): string {
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "Ductus", "Bridge");
 }
 
+/** Compares two bearer tokens in constant time. */
+function sameToken(given: string | null, expected: string): boolean {
+  if (!given) return false;
+  const a = Buffer.from(given, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /** Whether a process is there. One of somebody else answers with EPERM. */
 function isRunning(pid: number): boolean {
   try {
@@ -86,7 +94,14 @@ export class IllustratorBridge {
   private writeDiscoveryFile(): void {
     if (!this.discoveryDir) return;
     try {
-      fs.mkdirSync(this.discoveryDir, { recursive: true });
+      fs.mkdirSync(this.discoveryDir, { recursive: true, mode: 0o700 });
+      if (os.platform() !== "win32") {
+        try {
+          fs.chmodSync(this.discoveryDir, 0o700);
+        } catch {
+          // Directory permissions could not be tightened
+        }
+      }
       removeStaleFiles(this.discoveryDir);
       const file = path.join(this.discoveryDir, `bridge-${process.pid}-${crypto.randomBytes(4).toString("hex")}.json`);
       const payload = JSON.stringify({ port: this.actualPort, token: this.token, pid: process.pid, startedAt: Date.now() });
@@ -129,8 +144,12 @@ export class IllustratorBridge {
         const origin = req.headers.origin;
         if (origin && /^https?:/i.test(origin)) return false;
         if (this.token) {
-          const url = new URL(req.url ?? "/", "http://127.0.0.1");
-          if (url.searchParams.get("token") !== this.token) return false;
+          try {
+            const url = new URL(req.url ?? "/", "http://127.0.0.1");
+            if (!sameToken(url.searchParams.get("token"), this.token)) return false;
+          } catch {
+            return false;
+          }
         }
         return true;
       },

@@ -211,6 +211,24 @@ describe("MCP server", () => {
     }
   });
 
+  it("restricts the discovery directory to the owner and rejects mismatched tokens", { skip: process.platform === "win32" }, async () => {
+    const parent = await fs.mkdtemp(path.join(os.tmpdir(), "ductus-perms-"));
+    const bridgeDir = path.join(parent, "Bridge");
+    const bridge = new IllustratorBridge(0, 1000, undefined, bridgeDir);
+    try {
+      await bridge.listen();
+      assert.equal((await fs.stat(bridgeDir)).mode & 0o777, 0o700);
+      const [file] = (await fs.readdir(bridgeDir)).filter((f) => f.startsWith("bridge-") && f.endsWith(".json"));
+      assert.ok(file);
+      assert.equal((await fs.stat(path.join(bridgeDir, file))).mode & 0o777, 0o600);
+      const shortToken = new WebSocket(`ws://127.0.0.1:${bridge.port}?token=short`);
+      assert.match(String((await once(shortToken, "error"))[0]), /401/);
+    } finally {
+      await bridge.close();
+      await fs.rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it("leaves no discovery file behind, and takes away those of servers that are gone", { skip: process.platform === "win32" }, async () => {
     const home = await fs.mkdtemp(path.join(os.tmpdir(), "ductus-ended-"));
     const bridgeDir = process.platform === "darwin" ? path.join(home, "Library", "Application Support", "Ductus", "Bridge") : path.join(home, "Ductus", "Bridge");
